@@ -46,8 +46,8 @@
     position: absolute; display: flex; gap: 6px;
     top: calc(env(safe-area-inset-top) + 24px); left: calc(env(safe-area-inset-left) + 16px);
   }
-  .lives svg { width: 20px; height: 26px; transition: transform 0.2s; }
-  .lives svg path { fill: #e8364f; stroke: rgba(0, 0, 0, 0.25); stroke-width: 1.5; }
+  .lives svg { width: 26px; height: 26px; }
+  .lives svg path { fill: #ff4d6d; stroke: rgba(0, 0, 0, 0.25); stroke-width: 1.5; }
   .lives svg.lost path { fill: none; stroke: rgba(255, 255, 255, 0.35); }
   .top-btns {
     position: absolute; display: flex; gap: 10px; pointer-events: auto;
@@ -114,7 +114,7 @@
 <canvas id="game" aria-label="Spielfeld"></canvas>
 
 <div class="hud" id="hud" hidden>
-  <div class="lives" id="lives" aria-label="Verbleibende Stiche"></div>
+  <div class="lives" id="lives" aria-label="Leben"></div>
   <div class="score" aria-live="polite"><b id="score">0</b><span>ABSCHÜSSE</span></div>
   <div class="top-btns">
     <button class="icon-btn ghost" id="muteBtn" aria-label="Ton an/aus"></button>
@@ -133,7 +133,7 @@
     <ul class="howto">
       <li><b>Ziehen</b> zum Zielen</li>
       <li><b>Loslassen</b> feuert den Laser</li>
-      <li>Nach <b>3 Stichen</b> ist die Nacht vorbei</li>
+      <li><b>3 Leben:</b> Jeder Fehlschuss und jeder Stich kostet eins</li>
     </ul>
     <button class="btn" id="playBtn">Los geht's</button>
     <button class="btn secondary" id="faceBtn">Gesicht ändern</button>
@@ -154,7 +154,7 @@
 
 <div class="overlay" id="overMenu" hidden>
   <div class="card">
-    <h2>Zerstochen!</h2>
+    <h2 id="overTitle">Zerstochen!</h2>
     <div class="big" id="finalScore">0</div>
     <div class="label">ABSCHÜSSE</div>
     <div class="record" id="newRecord" hidden>Neuer Rekord!</div>
@@ -510,6 +510,7 @@ const sfx = (() => {
     laser() { tone('square', 1900, 260, 0.14, 0.05); tone('sine', 2600, 600, 0.1, 0.05); },
     splat() { noise(0.14, 0.35, 1400, 0.8); tone('sine', 320, 70, 0.12, 0.18); },
     bite() { tone('sawtooth', 240, 90, 0.35, 0.09); noise(0.2, 0.15, 500, 2); },
+    miss() { tone('square', 210, 120, 0.16, 0.05); tone('square', 150, 80, 0.2, 0.05, 0.09); },
     combo() { tone('triangle', 660, 660, 0.09, 0.08); tone('triangle', 990, 990, 0.14, 0.08, 0.08); },
     over() { [523, 392, 311, 233].forEach((f, i) => tone('triangle', f, f * 0.98, 0.3, 0.1, i * 0.16)); },
     get muted() { return muted; },
@@ -531,6 +532,7 @@ const game = {
   cooldown: 0, pendingShot: false, recoil: 0,
   spawnT: 0, grace: 0, shake: 0, flash: 0, flinch: 0, headShake: 0, breath: 0, hurt: 0,
   slowmo: 1, overTimer: 0, tigerAnnounced: false, firstShotDone: false,
+  aimX: 0, aimY: 0, lastCause: 'bite',
 };
 let mosquitoes = [];
 let effects = [];
@@ -562,9 +564,9 @@ function spawnMosquito(calm = false) {
   const m = {
     x, y, vx: 0, vy: 0, tx: 0, ty: 0,
     state: 'fly', alive: true, fed: false, kind: tiger ? 'tiger' : 'normal',
-    speed: (55 + Math.random() * 25) * U * (1 + Math.min(lvl * 0.018, 1.2)) * (tiger ? 1.35 : 1),
+    speed: (70 + Math.random() * 30) * U * (1 + Math.min(lvl * 0.02, 1.2)) * (tiger ? 1.35 : 1),
     phase: rand(0, TAU), t: 0,
-    wobF: rand(3, 6), wobA: tiger ? 0.9 : rand(0.35, 0.6), agility: tiger ? 5 : 3.2,
+    wobF: rand(3.5, 7), wobA: tiger ? 0.9 : rand(0.35, 0.6), agility: tiger ? 5.5 : 3.8,
     scale: tiger ? 0.9 : rand(0.95, 1.1),
     diveIn: calm ? Infinity : rand(3, 6) / (1 + lvl * 0.03),
     u: 0, v: 0, suck: 0,
@@ -628,6 +630,8 @@ function setAim(px, py) {
   else if (b > Math.PI / 2 || b < BEAM_MIN) b = BEAM_MIN;
   game.armTarget = a;
   game.beamTarget = b;
+  game.aimX = px;
+  game.aimY = py;
 }
 
 function rayToEdge(o, d) {
@@ -665,6 +669,26 @@ function fire() {
     addText(W / 2, H * 0.32, label, '#ffd166', 1.4, 1.1);
     sfx.combo();
   }
+  if (hits === 0) miss();
+}
+
+function miss() {
+  addText(clamp(game.aimX, 70, W - 70), clamp(game.aimY, 170, H - 120), 'Daneben!', '#ff8fa3', 1.1, 0.9);
+  game.shake = Math.max(game.shake, 0.15);
+  game.flash = Math.max(game.flash, 0.12);
+  sfx.miss();
+  if (navigator.vibrate) { try { navigator.vibrate(50); } catch (e) { /* egal */ } }
+  loseLife('miss');
+}
+
+function loseLife(cause) {
+  if (game.state !== 'play') return;
+  game.lives = Math.max(0, game.lives - 1);
+  game.lastCause = cause;
+  updateHUD();
+  const heart = $('lives').children[game.lives];
+  if (heart && heart.animate) heart.animate([{ transform: 'scale(1.7)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
+  if (game.lives <= 0) gameOver();
 }
 
 function kill(m) {
@@ -677,7 +701,6 @@ function kill(m) {
 }
 
 function bite(m) {
-  game.lives--;
   m.state = 'suck';
   m.fed = true;
   m.suck = 0;
@@ -687,8 +710,7 @@ function bite(m) {
   addText(top.x, top.y, 'AUA!', '#ff4d6d', 1.3, 1);
   sfx.bite();
   if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) { /* egal */ } }
-  updateHUD();
-  if (game.lives <= 0) gameOver();
+  loseLife('bite');
 }
 
 function gameOver() {
@@ -700,6 +722,7 @@ function gameOver() {
   sfx.over();
   const isRecord = game.kills > game.best;
   if (isRecord) { game.best = game.kills; store.set(KEY.best, String(game.best)); }
+  $('overTitle').textContent = game.lastCause === 'miss' ? 'Zu oft daneben!' : 'Zerstochen!';
   $('finalScore').textContent = game.kills;
   $('newRecord').hidden = !isRecord || game.kills === 0;
   $('bestOver').textContent = `Rekord: ${game.best}`;
@@ -725,7 +748,7 @@ function updateMosquito(m, dt) {
     m.tx = p.x; m.ty = p.y;
   }
 
-  const sp = m.speed * (m.state === 'dive' ? 1.2 : m.state === 'flee' ? 0.65 : 1);
+  const sp = m.speed * (m.state === 'dive' ? 1.3 : m.state === 'flee' ? 0.65 : 1);
   const dx = m.tx - m.x, dy = m.ty - m.y;
   const dist = Math.hypot(dx, dy) || 1;
   const wob = Math.sin(m.t * m.wobF + m.phase) * sp * m.wobA * (m.state === 'dive' ? 0.6 : 1);
@@ -1191,13 +1214,13 @@ function frame(now) {
 }
 
 // ---------- HUD & Menüs ----------
-const DROP = '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 2C12 2 3 13 3 19.5a9 9 0 0 0 18 0C21 13 12 2 12 2z"/></svg>';
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C12 21 2.5 15 2.5 8.6A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 9.5 2.2C21.5 15 12 21 12 21z"/></svg>';
 function updateHUD(pop) {
   const s = $('score');
   s.textContent = game.kills;
   if (pop && s.animate) s.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'ease-out' });
   const lives = $('lives');
-  if (lives.children.length !== 3) lives.innerHTML = DROP + DROP + DROP;
+  if (lives.children.length !== 3) lives.innerHTML = HEART + HEART + HEART;
   [...lives.children].forEach((el, i) => el.classList.toggle('lost', i >= game.lives));
 }
 

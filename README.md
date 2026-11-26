@@ -9,7 +9,7 @@ Mit dem Laser holst du sie vom Himmel, bevor sie zustechen.
 
 - **Ziehen** zum Zielen, **loslassen** zum Schießen (Tippen geht auch)
 - Mücken mit rotem Ring sind im Sturzflug auf dein Gesicht – die zuerst!
-- Nach **3 Stichen** ist das Spiel vorbei
+- **3 Leben:** Jeder Fehlschuss und jeder Stich kostet ein Leben – danach ist das Spiel vorbei
 - Ab 12 Abschüssen kommen schnellere Tigermücken
 
 **Eigenes Gesicht:** Im Menü auf „Gesicht ändern“ tippen, ein Foto wählen und das Gesicht ins Oval schieben.
