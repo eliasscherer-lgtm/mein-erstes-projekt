@@ -98,6 +98,7 @@
   .btn.secondary { background: rgba(255, 255, 255, 0.12); box-shadow: none; }
   .row { display: flex; gap: 10px; }
   .row .btn { flex: 1; }
+  .version { margin-top: 6px; font-size: 11px; color: var(--muted); opacity: 0.6; }
   .best { margin-top: 12px; color: var(--muted); font-size: 14px; min-height: 1em; }
   .big { font-size: 64px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   .label { font-size: 12px; letter-spacing: 0.18em; font-weight: 700; color: var(--muted); }
@@ -139,6 +140,7 @@
     <button class="btn secondary" id="faceBtn">Gesicht ändern</button>
     <button class="link" id="resetFaceBtn" hidden>Standardgesicht wiederherstellen</button>
     <p class="best" id="bestMenu"></p>
+    <p class="version">Version 3</p>
   </div>
 </div>
 
@@ -662,7 +664,7 @@ function fire() {
     const along = px * d.x + py * d.y;
     if (along < -30 * U || along > L + 20) continue;
     const dist = Math.abs(px * d.y - py * d.x);
-    if (dist < 21 * U * m.scale) { kill(m); hits++; }
+    if (dist < 17 * U * m.scale) { kill(m); hits++; }
   }
   if (hits >= 2) {
     const label = hits === 2 ? 'DOPPELT!' : hits === 3 ? 'DREIFACH!' : `${hits}× MEGA!`;
@@ -673,9 +675,9 @@ function fire() {
 }
 
 function miss() {
-  addText(clamp(game.aimX, 70, W - 70), clamp(game.aimY, 170, H - 120), 'Daneben!', '#ff8fa3', 1.1, 0.9);
-  game.shake = Math.max(game.shake, 0.15);
-  game.flash = Math.max(game.flash, 0.12);
+  addText(W / 2, H * 0.36, 'DANEBEN!  −1 ♥', '#ff4d6d', 1.5, 1.1);
+  game.shake = Math.max(game.shake, 0.2);
+  game.flash = Math.max(game.flash, 0.22);
   sfx.miss();
   if (navigator.vibrate) { try { navigator.vibrate(50); } catch (e) { /* egal */ } }
   loseLife('miss');
@@ -1317,7 +1319,9 @@ canvas.addEventListener('pointerup', (e) => {
   if (game.state === 'play') fire();
 });
 canvas.addEventListener('pointercancel', (e) => {
-  if (e.pointerId === game.pointerId) game.aiming = false;
+  if (!game.aiming || e.pointerId !== game.pointerId) return;
+  game.aiming = false;
+  if (game.state === 'play') fire();
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
