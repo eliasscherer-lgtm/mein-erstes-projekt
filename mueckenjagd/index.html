@@ -118,9 +118,32 @@
 
   #cropCanvas { display: block; margin: 8px auto; width: 240px; height: 300px; border-radius: 14px; touch-action: none; cursor: grab; background: #111; }
   input[type=range] { width: 100%; accent-color: var(--accent); margin: 6px 0; }
+  .nojs {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px;
+    background: var(--bg);
+  }
+  .nojs .card { text-align: left; }
+  .nojs h1 { text-align: center; margin-bottom: 8px; }
+  .nojs p { margin: 8px 0; line-height: 1.45; }
+  .nojs ul { margin: 8px 0 0 18px; line-height: 1.5; }
 </style>
+<noscript><style>#menu, #hud, #game { display: none !important; }</style></noscript>
 </head>
 <body>
+<noscript>
+  <div class="nojs">
+    <div class="card">
+      <h1>Mückenjagd</h1>
+      <p>Hier kann das Spiel nicht starten, weil diese Vorschau keine Programme (JavaScript) ausführt.</p>
+      <p><b>So klappt es:</b></p>
+      <ul>
+        <li><b>PC / Mac:</b> Datei speichern und doppelklicken.</li>
+        <li><b>Android:</b> Datei herunterladen und mit Chrome öffnen.</li>
+        <li><b>iPhone:</b> Datei an einen Computer schicken oder in einer App mit eigenem Browser öffnen.</li>
+      </ul>
+    </div>
+  </div>
+</noscript>
 <canvas id="game" aria-label="Spielfeld"></canvas>
 
 <div class="hud" id="hud" hidden>
@@ -150,7 +173,7 @@
     <button class="btn secondary" id="faceBtn">Eigenes Foto wählen</button>
     <button class="link" id="resetFaceBtn" hidden>Eigenes Foto entfernen</button>
     <p class="best" id="bestMenu"></p>
-    <p class="version">Version 4</p>
+    <p class="version">Version 5</p>
   </div>
 </div>
 
