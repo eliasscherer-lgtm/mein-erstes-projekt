@@ -12,6 +12,6 @@ Mit dem Laser holst du sie vom Himmel, bevor sie zustechen.
 - **3 Leben:** Jeder Fehlschuss und jeder Stich kostet ein Leben – danach ist das Spiel vorbei
 - Ab 12 Abschüssen kommen schnellere Tigermücken
 
-**Eigenes Gesicht:** Im Menü auf „Gesicht ändern“ tippen, ein Foto wählen und das Gesicht ins Oval schieben.
-Das Gesicht wird nur im Browser gespeichert. Alternativ kann eine Datei `gesicht.png`
+**Eigenes Gesicht:** Im Menü auf „Eigenes Foto wählen“ tippen, ein Foto wählen und das Gesicht ins Oval schieben.
+Es erscheint dann als zusätzliche Figur in der Spielerauswahl und wird nur im Browser gespeichert. Alternativ kann eine Datei `gesicht.png`
 (freigestelltes Gesicht, transparenter Hintergrund) neben die `index.html` gelegt werden.

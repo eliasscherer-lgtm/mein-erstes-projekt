@@ -79,9 +79,18 @@
     border-radius: 22px; padding: 22px 20px; text-align: center;
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
   }
-  .face-wrap { width: 96px; height: 112px; margin: 0 auto 6px; display: grid; place-items: center; }
+  .face-wrap { width: 86px; height: 100px; margin: 0 auto 8px; display: grid; place-items: center; }
   .face-wrap img { max-width: 100%; max-height: 100%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4)); animation: bob 2.4s ease-in-out infinite; }
   @keyframes bob { 50% { transform: translateY(-4px) rotate(-3deg); } }
+  .chars { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 2px 0 10px; }
+  .chars[hidden] { display: none; }
+  .char {
+    width: 40px; height: 50px; padding: 3px; border-radius: 12px; cursor: pointer;
+    border: 2px solid transparent; background: rgba(255, 255, 255, 0.07);
+    display: grid; place-items: center;
+  }
+  .char img { max-width: 100%; max-height: 100%; pointer-events: none; }
+  .char[aria-checked="true"] { border-color: var(--accent); background: rgba(255, 77, 109, 0.18); }
   h1 { font-size: 36px; font-weight: 900; letter-spacing: -0.02em; }
   h2 { font-size: 28px; font-weight: 900; margin-bottom: 6px; }
   .sub { color: var(--muted); margin: 4px 0 14px; }
@@ -129,6 +138,7 @@
 <div class="overlay" id="menu">
   <div class="card">
     <div class="face-wrap"><img id="menuFace" alt="Gesicht der Spielfigur"></div>
+    <div class="chars" id="chars" role="radiogroup" aria-label="Spieler wählen" hidden></div>
     <h1>Mückenjagd</h1>
     <p class="sub">3:12 Uhr nachts. Bzzzzzzz…</p>
     <ul class="howto">
@@ -137,10 +147,10 @@
       <li><b>3 Leben:</b> Jeder Fehlschuss und jeder Stich kostet eins</li>
     </ul>
     <button class="btn" id="playBtn">Los geht's</button>
-    <button class="btn secondary" id="faceBtn">Gesicht ändern</button>
-    <button class="link" id="resetFaceBtn" hidden>Standardgesicht wiederherstellen</button>
+    <button class="btn secondary" id="faceBtn">Eigenes Foto wählen</button>
+    <button class="link" id="resetFaceBtn" hidden>Eigenes Foto entfernen</button>
     <p class="best" id="bestMenu"></p>
-    <p class="version">Version 3</p>
+    <p class="version">Version 4</p>
   </div>
 </div>
 
@@ -184,10 +194,10 @@
 (() => {
 'use strict';
 
-// Optional: ein Bild als data-URL, das als Standardgesicht dient.
-const EMBEDDED_FACE = '';
+// Optional: Gesichter als data-URLs, die als spielbare Figuren zur Auswahl stehen.
+const EMBEDDED_FACES = [];
 const FACE_FILE = 'gesicht.png';
-const KEY = { face: 'mueckenjagd.face', best: 'mueckenjagd.best', muted: 'mueckenjagd.muted' };
+const KEY = { face: 'mueckenjagd.face', best: 'mueckenjagd.best', muted: 'mueckenjagd.muted', char: 'mueckenjagd.char' };
 
 // ---------- kleine Helfer ----------
 const store = {
@@ -371,6 +381,8 @@ function renderBackground() {
 
 // ---------- Gesicht ----------
 const face = { img: null };
+let characters = [];
+let selectedChar = null;
 
 function loadImage(src) {
   return new Promise((resolve) => {
@@ -381,12 +393,32 @@ function loadImage(src) {
   });
 }
 
+// Figurenliste: eingebettete Gesichter (oder gesicht.png / Zeichnung) plus eigenes Foto
 async function initFace() {
-  const sources = [store.get(KEY.face), EMBEDDED_FACE, FACE_FILE].filter(Boolean);
-  for (const src of sources) {
-    const im = await loadImage(src);
-    if (im && im.width > 0) { face.img = im; break; }
+  const list = [];
+  for (let i = 0; i < EMBEDDED_FACES.length; i++) {
+    const im = await loadImage(EMBEDDED_FACES[i]);
+    if (im && im.width > 0) list.push({ id: 'e' + i, img: im });
   }
+  if (!list.length) {
+    const im = await loadImage(FACE_FILE);
+    list.push({ id: 'standard', img: im && im.width > 0 ? im : null });
+  }
+  const custom = store.get(KEY.face);
+  if (custom) {
+    const im = await loadImage(custom);
+    if (im && im.width > 0) list.push({ id: 'eigenes', img: im });
+  }
+  characters = list;
+  selectCharacter(store.get(KEY.char));
+}
+
+function selectCharacter(id) {
+  const c = characters.find((ch) => ch.id === id) || characters[0];
+  if (!c) return;
+  selectedChar = c.id;
+  face.img = c.img;
+  store.set(KEY.char, c.id);
   refreshFaceUI();
 }
 
@@ -414,18 +446,38 @@ function faceSize() {
   return { fw, fh };
 }
 
+let placeholderURL = null;
 function placeholderDataURL() {
+  if (placeholderURL) return placeholderURL;
   const c = document.createElement('canvas');
   c.width = 160; c.height = 200;
   const g = c.getContext('2d');
   g.translate(80, 100);
   drawPlaceholderFace(g, 140, 184);
-  return c.toDataURL();
+  placeholderURL = c.toDataURL();
+  return placeholderURL;
 }
 
 function refreshFaceUI() {
   $('menuFace').src = face.img ? face.img.src : placeholderDataURL();
   $('resetFaceBtn').hidden = !store.get(KEY.face);
+  const box = $('chars');
+  box.hidden = characters.length < 2;
+  box.innerHTML = '';
+  characters.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'char';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(c.id === selectedChar));
+    b.setAttribute('aria-label', c.id === 'eigenes' ? 'Eigenes Foto' : `Spieler ${i + 1}`);
+    const im = document.createElement('img');
+    im.alt = '';
+    im.src = c.img ? c.img.src : placeholderDataURL();
+    b.appendChild(im);
+    b.addEventListener('click', () => selectCharacter(c.id));
+    box.appendChild(b);
+  });
 }
 
 // Bildschirm-Position eines Punktes auf dem Gesicht (u, v von -1 bis 1)
@@ -1285,7 +1337,6 @@ $('muteBtn').addEventListener('click', () => { sfx.init(); sfx.toggleMute(); upd
 $('faceBtn').addEventListener('click', () => $('fileInput').click());
 $('resetFaceBtn').addEventListener('click', async () => {
   store.del(KEY.face);
-  face.img = null;
   await initFace();
 });
 
@@ -1424,11 +1475,17 @@ $('cropOk').addEventListener('click', async () => {
   o.beginPath(); o.arc(0, 0, 1, 0, TAU); o.fill();
   const url = out.toDataURL('image/png');
   const im = await loadImage(url);
-  if (im) {
-    face.img = im;
-    store.set(KEY.face, url);
-  }
   crop.img = null;
+  if (im) {
+    if (store.set(KEY.face, url)) {
+      store.set(KEY.char, 'eigenes');
+      await initFace();
+    } else {
+      // Speichern nicht möglich (z. B. privater Modus): nur für diese Sitzung
+      characters = characters.filter((c) => c.id !== 'eigenes').concat({ id: 'eigenes', img: im });
+      selectCharacter('eigenes');
+    }
+  }
   showMenu();
 });
 
