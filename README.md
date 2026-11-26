@@ -12,6 +12,10 @@ Mit dem Laser holst du sie vom Himmel, bevor sie zustechen.
 - **3 Leben:** Jeder Fehlschuss und jeder Stich kostet ein Leben – danach ist das Spiel vorbei
 - Ab 12 Abschüssen kommen schnellere Tigermücken
 
-**Eigenes Gesicht:** Im Menü auf „Eigenes Foto wählen“ tippen, ein Foto wählen und das Gesicht ins Oval schieben.
-Es erscheint dann als zusätzliche Figur in der Spielerauswahl und wird nur im Browser gespeichert. Alternativ kann eine Datei `gesicht.png`
+**Eigene Gesichter:** Im Menü auf „Gesicht hinzufügen“ tippen, ein Foto wählen und das Gesicht ins Oval schieben.
+Jedes Gesicht wird eine eigene Figur in der Spielerauswahl (bis zu 12) und bleibt nur im eigenen Browser gespeichert.
+
+**Am iPhone spielen:** iOS führt HTML-Dateien aus Nachrichten oder der Dateien-App nicht aus.
+Deshalb GitHub Pages aktivieren (Settings → Pages → Deploy from a branch) und den Link verschicken:
+`https://eliasscherer-lgtm.github.io/mein-erstes-projekt/mueckenjagd/` Alternativ kann eine Datei `gesicht.png`
 (freigestelltes Gesicht, transparenter Hintergrund) neben die `index.html` gelegt werden.

@@ -109,6 +109,7 @@
   .row .btn { flex: 1; }
   .version { margin-top: 6px; font-size: 11px; color: var(--muted); opacity: 0.6; }
   .best { margin-top: 12px; color: var(--muted); font-size: 14px; min-height: 1em; }
+  .best[hidden] { display: none; }
   .big { font-size: 64px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   .label { font-size: 12px; letter-spacing: 0.18em; font-weight: 700; color: var(--muted); }
   .record { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px; background: #ffd166; color: #2a1f00; font-weight: 800; font-size: 13px; }
@@ -170,10 +171,11 @@
       <li><b>3 Leben:</b> Jeder Fehlschuss und jeder Stich kostet eins</li>
     </ul>
     <button class="btn" id="playBtn">Los geht's</button>
-    <button class="btn secondary" id="faceBtn">Eigenes Foto wählen</button>
-    <button class="link" id="resetFaceBtn" hidden>Eigenes Foto entfernen</button>
+    <button class="btn secondary" id="faceBtn">Gesicht hinzufügen</button>
+    <button class="link" id="resetFaceBtn" hidden>Dieses Gesicht entfernen</button>
+    <p class="best" id="saveNote" hidden>Das Foto konnte nicht dauerhaft gespeichert werden (Speicher voll oder privater Modus) und gilt nur bis zum Schließen.</p>
     <p class="best" id="bestMenu"></p>
-    <p class="version">Version 5</p>
+    <p class="version">Version 6</p>
   </div>
 </div>
 
@@ -220,7 +222,8 @@
 // Optional: Gesichter als data-URLs, die als spielbare Figuren zur Auswahl stehen.
 const EMBEDDED_FACES = [];
 const FACE_FILE = 'gesicht.png';
-const KEY = { face: 'mueckenjagd.face', best: 'mueckenjagd.best', muted: 'mueckenjagd.muted', char: 'mueckenjagd.char' };
+const KEY = { faces: 'mueckenjagd.faces', legacyFace: 'mueckenjagd.face', best: 'mueckenjagd.best', muted: 'mueckenjagd.muted', char: 'mueckenjagd.char' };
+const MAX_OWN_FACES = 12;
 
 // ---------- kleine Helfer ----------
 const store = {
@@ -407,6 +410,22 @@ const face = { img: null };
 let characters = [];
 let selectedChar = null;
 
+// Eigene Gesichter (vom Handy hinzugefügt), dauerhaft im Browser gespeichert
+let ownFaces = loadOwnFaces();
+function loadOwnFaces() {
+  let arr = [];
+  try { arr = JSON.parse(store.get(KEY.faces) || '[]'); } catch (e) { arr = []; }
+  if (!Array.isArray(arr)) arr = [];
+  arr = arr.filter((f) => f && typeof f.id === 'string' && typeof f.url === 'string' && f.url.startsWith('data:image/'));
+  const legacy = store.get(KEY.legacyFace); // aus Version 1–5
+  if (legacy && legacy.startsWith('data:image/')) {
+    arr.push({ id: 'eigenes', url: legacy });
+    if (store.set(KEY.faces, JSON.stringify(arr))) store.del(KEY.legacyFace);
+  }
+  return arr;
+}
+const saveOwnFaces = () => store.set(KEY.faces, JSON.stringify(ownFaces));
+
 function loadImage(src) {
   return new Promise((resolve) => {
     const im = new Image();
@@ -417,7 +436,7 @@ function loadImage(src) {
 }
 
 // Figurenliste: eingebettete Gesichter (oder gesicht.png / Zeichnung) plus eigenes Foto
-async function initFace() {
+async function initFace(prefer) {
   const list = [];
   for (let i = 0; i < EMBEDDED_FACES.length; i++) {
     const im = await loadImage(EMBEDDED_FACES[i]);
@@ -427,13 +446,12 @@ async function initFace() {
     const im = await loadImage(FACE_FILE);
     list.push({ id: 'standard', img: im && im.width > 0 ? im : null });
   }
-  const custom = store.get(KEY.face);
-  if (custom) {
-    const im = await loadImage(custom);
-    if (im && im.width > 0) list.push({ id: 'eigenes', img: im });
+  for (const f of ownFaces) {
+    const im = await loadImage(f.url);
+    if (im && im.width > 0) list.push({ id: f.id, img: im, own: true });
   }
   characters = list;
-  selectCharacter(store.get(KEY.char));
+  selectCharacter(prefer || store.get(KEY.char) || selectedChar);
 }
 
 function selectCharacter(id) {
@@ -483,17 +501,18 @@ function placeholderDataURL() {
 
 function refreshFaceUI() {
   $('menuFace').src = face.img ? face.img.src : placeholderDataURL();
-  $('resetFaceBtn').hidden = !store.get(KEY.face);
+  $('resetFaceBtn').hidden = !characters.some((c) => c.own && c.id === selectedChar);
   const box = $('chars');
   box.hidden = characters.length < 2;
   box.innerHTML = '';
+  let ownNo = 0;
   characters.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'char';
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(c.id === selectedChar));
-    b.setAttribute('aria-label', c.id === 'eigenes' ? 'Eigenes Foto' : `Spieler ${i + 1}`);
+    b.setAttribute('aria-label', c.own ? `Eigenes Foto ${++ownNo}` : `Spieler ${i + 1}`);
     const im = document.createElement('img');
     im.alt = '';
     im.src = c.img ? c.img.src : placeholderDataURL();
@@ -1359,7 +1378,8 @@ $('pauseBtn').addEventListener('click', pause);
 $('muteBtn').addEventListener('click', () => { sfx.init(); sfx.toggleMute(); updateMuteIcon(); });
 $('faceBtn').addEventListener('click', () => $('fileInput').click());
 $('resetFaceBtn').addEventListener('click', async () => {
-  store.del(KEY.face);
+  ownFaces = ownFaces.filter((f) => f.id !== selectedChar);
+  saveOwnFaces();
   await initFace();
 });
 
@@ -1500,14 +1520,12 @@ $('cropOk').addEventListener('click', async () => {
   const im = await loadImage(url);
   crop.img = null;
   if (im) {
-    if (store.set(KEY.face, url)) {
-      store.set(KEY.char, 'eigenes');
-      await initFace();
-    } else {
-      // Speichern nicht möglich (z. B. privater Modus): nur für diese Sitzung
-      characters = characters.filter((c) => c.id !== 'eigenes').concat({ id: 'eigenes', img: im });
-      selectCharacter('eigenes');
-    }
+    const id = 'c' + Date.now().toString(36);
+    ownFaces.push({ id, url });
+    if (ownFaces.length > MAX_OWN_FACES) ownFaces.shift();
+    // Klappt das Speichern nicht (Speicher voll, privater Modus), gilt das Foto bis zum Schließen.
+    $('saveNote').hidden = saveOwnFaces();
+    await initFace(id);
   }
   showMenu();
 });
